@@ -48,7 +48,7 @@ jobs:
 
       - name: Verifier le moniteur
         run: |
-          python -m unittest tests.test_result_monitor tests.test_espn_results tests.test_sportytrader_client tests.test_prediction_window tests.test_terminal_result_immutability tests.test_pooled_release
+          python -m unittest tests.test_result_monitor tests.test_greek_draw_results tests.test_espn_results tests.test_sportytrader_client tests.test_prediction_window tests.test_terminal_result_immutability tests.test_pooled_release
           python -m py_compile inference/result_monitor.py
 
       - name: Verifier la memoire permanente
@@ -82,12 +82,13 @@ jobs:
         id: result
         run: |
           python -m inference.result_monitor \
-            --include-retired \
+            --include-retired --include-greek \
             --ledger inference/output/live_portfolio_bet_log.csv \
             --snapshot production/static/data/dashboard.json \
             --status-output inference/output/result_monitor_status.json
           changed=$(python -c "import json; print(str(json.load(open('inference/output/result_monitor_status.json'))['changed']).lower())")
           echo "changed=${changed}" >> "$GITHUB_OUTPUT"
+          python -c "import json; print('ledger_changed=' + str(json.load(open('inference/output/result_monitor_status.json')).get('ledgerChanged',False)).lower())" >> "$GITHUB_OUTPUT"
           cat inference/output/result_monitor_status.json
 
       - name: Regler le suivi prive sans publier ses decisions
@@ -124,7 +125,7 @@ jobs:
           retention-days: 90
 
       - name: Enregistrer le resultat dans Supabase
-        if: steps.result.outputs.changed == 'true'
+        if: steps.result.outputs.ledger_changed == 'true'
         run: |
           python -m inference.supabase_prediction_store push \
             --ledger inference/output/live_portfolio_bet_log.csv \

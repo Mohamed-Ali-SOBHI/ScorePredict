@@ -15,8 +15,9 @@ WORKFLOW = "results-monitor.yml"
 def watch_state(snapshot: dict, now: datetime) -> tuple[bool, bool]:
     """Watch near-term matches; retry old unmatched results via the normal cron."""
     watch, due = False, False
-    for row in snapshot.get("activity", []):
-        if row.get("recommended") is not True or row.get("status") in {"won", "lost", "void"}:
+    tickets = [row for row in snapshot.get("activity", []) if row.get("recommended") is True]
+    for row in tickets + snapshot.get("greekDrawStudy", []):
+        if row.get("status") in {"won", "lost", "void"}:
             continue
         try:
             kickoff = datetime.fromisoformat(row["date"].replace("Z", "+00:00"))

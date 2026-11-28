@@ -10,7 +10,7 @@ import pandas as pd
 
 from data_pipeline.market_data import normalize_team_name
 
-LEAGUES = {"EPL": "eng.1", "La_liga": "esp.1", "Bundesliga": "ger.1", "Serie_A": "ita.1", "Ligue_1": "fra.1"}
+LEAGUES = {"EPL": "eng.1", "La_liga": "esp.1", "Bundesliga": "ger.1", "Serie_A": "ita.1", "Ligue_1": "fra.1", "G1": "gre.1"}
 # Explicit provider spellings, checked against the current club registry.
 # Keep these local to results: changing model feature identities is unnecessary.
 ALIASES = {

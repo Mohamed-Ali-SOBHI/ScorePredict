@@ -25,3 +25,11 @@ class ResultsWatchTests(unittest.TestCase):
         self.assertTrue(monitor_busy([{"status": "pending"}]))
         self.assertTrue(monitor_busy([{"status": "in_progress"}]))
         self.assertFalse(monitor_busy([{"status": "completed"}]))
+
+    def test_greek_only_match_triggers_and_stops_the_watch(self):
+        row = {"date": "2026-11-28T19:00:00+01:00"}
+        snapshot = {"activity": [], "greekDrawStudy": [row]}
+        now = datetime.fromisoformat("2026-11-28T20:45:00+01:00")
+        self.assertEqual(watch_state(snapshot, now), (True, True))
+        row["status"] = "won"
+        self.assertEqual(watch_state(snapshot, now), (False, False))

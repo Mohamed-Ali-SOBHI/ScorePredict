@@ -17,7 +17,7 @@ from cryptography.fernet import Fernet
 from xgboost import Booster, DMatrix
 
 from data_pipeline.http_retry import get
-from inference.greek_draw_journal import PORTFOLIO, merge_public_picks
+from inference.greek_draw_journal import PORTFOLIO, merge_public_picks, stored_result
 from inference import best_prices
 from inference.public_additions import qualifies
 from inference.supabase_prediction_store import configuration, request_headers
@@ -162,12 +162,13 @@ def persist(picks):
                                  params={"on_conflict": "snapshot_key"}, json=records, timeout=30)
         inserted.raise_for_status()
     response = get(endpoint, headers=headers, params={"portfolio_name": "eq." + PORTFOLIO,
-                   "select": "fixture_id,kickoff_utc,team_name,opponent_name,selected_odds,predicted_probability,prediction_generated_at_utc,probability_note",
+                   "select": "fixture_id,kickoff_utc,team_name,opponent_name,selected_odds,predicted_probability,prediction_generated_at_utc,probability_note,result_status,actual_home_score,actual_away_score",
                    "order": "kickoff_utc.asc", "limit": 1000}, timeout=30)
     response.raise_for_status()
     return [dict(fixtureId=r["fixture_id"], date=r["kickoff_utc"], homeTeam=r["team_name"],
                  awayTeam=r["opponent_name"], odds=r["selected_odds"], modelProbability=r["predicted_probability"],
-                 recordedAt=r["prediction_generated_at_utc"], **best_prices.public_quote(r.get("probability_note"))) for r in response.json()]
+                 recordedAt=r["prediction_generated_at_utc"], **best_prices.public_quote(r.get("probability_note")),
+                 **stored_result(r)) for r in response.json()]
 
 
 def main():
@@ -199,7 +200,8 @@ def main():
                 and scheduled.get(p["fixtureId"]) == datetime.fromisoformat(p["date"])
                 and LEAD <= scheduled[p["fixtureId"]] - now <= WINDOW]
     snapshot = json.loads(DASHBOARD.read_text(encoding="utf-8-sig"))
-    snapshot["greekDrawStudy"] = merge_public_picks(published, eligible)
+    settled = [p for p in history if p["fixtureId"] in held and p.get("status") in {"won", "lost"}]
+    snapshot["greekDrawStudy"] = merge_public_picks(published, settled, eligible)
     snapshot["currentOffers"] = best_prices.dashboard_offers(snapshot, offers, now)
     temp = DASHBOARD.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")

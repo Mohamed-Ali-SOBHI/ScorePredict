@@ -561,6 +561,7 @@ def main() -> None:
     parser.add_argument("--portfolio", default=DEFAULT_PORTFOLIO_NAME)
     parser.add_argument("--include-retired", action="store_true",
                         help="Continue settling the retired public portfolio, without mixing its public metrics")
+    parser.add_argument("--include-greek", action="store_true", help="Also settle the published Greek draw journal")
     parser.add_argument("--minimum-elapsed-minutes", type=int, default=105)
     parser.add_argument("--timeout-seconds", type=float, default=30.0)
     parser.add_argument("--as-of", default="")
@@ -604,20 +605,37 @@ def main() -> None:
         for key, count in counts.items():
             counters[key] = counters.get(key, 0) + count
 
-    changed = counters["settled"] > 0 or refreshed_dates > 0
-    if changed:
+    ledger_changed = counters["settled"] > 0 or refreshed_dates > 0
+    greek_changed = False
+    if args.include_greek:
+        from requests import RequestException
+        from inference.greek_draw_results import settle_greek_results
+        previous = snapshot.get("greekDrawStudy", [])
+        try:
+            greek, messages = settle_greek_results(previous, now.tz_localize(DISPLAY_TIMEZONE),
+                                                  args.minimum_elapsed_minutes, args.timeout_seconds)
+            warnings.extend(messages)
+            greek_changed = greek != previous
+            snapshot["greekDrawStudy"] = greek
+        except RequestException as error:
+            warnings.append(f"Greek result store unavailable: {type(error).__name__}")
+    if ledger_changed:
         updated.to_csv(ledger_path, index=False)
-        patched = update_public_snapshot(
+        snapshot = update_public_snapshot(
             snapshot,
             updated,
             portfolio_name=args.portfolio,
             generated_at=datetime.now(timezone.utc),
         )
-        snapshot_path.write_text(json.dumps(patched, ensure_ascii=False, indent=2), encoding="utf-8")
+    changed = ledger_changed or greek_changed
+    if changed:
+        snapshot_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
 
     status_path.parent.mkdir(parents=True, exist_ok=True)
     status = {
         "changed": changed,
+        "ledgerChanged": ledger_changed,
+        "greekJournalChanged": greek_changed,
         "kickoffTimesRefreshed": refreshed_dates,
         **counters,
         "checkedAtParis": now.isoformat(),

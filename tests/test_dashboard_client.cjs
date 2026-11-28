@@ -153,6 +153,10 @@ assert.equal(evaluate(`currentSeasonData(studyData,${studyTime}).performance.met
 assert.equal(evaluate("matchCards(studyData, Date.parse('2026-11-27T22:59:00Z')).length"), 0);
 assert.equal(evaluate("matchCards(studyData, Date.parse('2026-11-28T18:00:00Z'))[0].started"), true);
 assert.equal(evaluate("matchCards(studyData, Date.parse('2026-11-28T23:00:00Z')).length"), 0);
+context.settledGreek = {...studyPick, status:'won', actualScore:'2 - 2', profitUnits:2.5};
+const greekCard = evaluate("compactMatchMarkup(matchCards({predictions:[],greekDrawStudy:[settledGreek]},Date.parse('2026-11-28T20:19:00Z'))[0])");
+assert.match(greekCard,/Gagné/);
+assert.match(greekCard,/2 - 2/);
 
 evaluate(`
   const archivedTicket={...choice,id:'archived-italian',homeTeam:'AC Milan',awayTeam:'Atalanta',league:'Serie_A',
