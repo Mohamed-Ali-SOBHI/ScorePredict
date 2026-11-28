@@ -27,8 +27,7 @@ def merge_public_picks(*groups):
             row = {k: pick[k] for k in FIELDS}
             if "publishedQuote" in pick:
                 q = pick["publishedQuote"]
-                if (q["odds"] != row["odds"] or not qualifies(row["modelProbability"], q["referenceOdds"])
-                        or datetime.fromisoformat(q["checkedAt"]) > datetime.fromisoformat(row["recordedAt"]) + timedelta(milliseconds=1)):
+                if datetime.fromisoformat(q["checkedAt"]) > datetime.fromisoformat(row["recordedAt"]) + timedelta(milliseconds=1):
                     raise ValueError("Invalid Greek study offer")
                 row["publishedQuote"] = {k:q[k] for k in ("odds","bookmaker","books","checkedAt","source","referenceOdds")}
             if not re.fullmatch(r"espn:[0-9]+", row["fixtureId"]):

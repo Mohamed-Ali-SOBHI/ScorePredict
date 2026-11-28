@@ -568,17 +568,18 @@ def score_strategy_rows(
         else:
             league_df["bet_is_market_favorite"] = favorite_idx == OUTCOME_TO_INDEX[outcome]
 
-        selected_mask = (
-            (league_df["expected_value"] > strategy.threshold)
-            & (league_df["edge"] >= strategy.edge_min)
+        eligible = (
+            (league_df["edge"] >= strategy.edge_min)
             & (league_df["selected_odds"] >= strategy.odds_min)
             & (league_df["selected_odds"] < strategy.odds_max)
         )
         if strategy.market_favorite_mode == "favorite":
-            selected_mask &= league_df["bet_is_market_favorite"]
+            eligible &= league_df["bet_is_market_favorite"]
         elif strategy.market_favorite_mode == "nonfavorite":
-            selected_mask &= ~league_df["bet_is_market_favorite"]
-        selected_mask &= profile_filter_mask(league_df, strategy.profile_filter)
+            eligible &= ~league_df["bet_is_market_favorite"]
+        eligible &= profile_filter_mask(league_df, strategy.profile_filter)
+        league_df["eligible_before_ev"] = eligible
+        selected_mask = eligible & (league_df["expected_value"] > strategy.threshold)
 
         league_df["recommended_bet"] = np.where(selected_mask, outcome, "")
         league_df["bet_key"] = league_df["match_id"].astype(str) + "|" + league_df["selected_outcome"].astype(str)

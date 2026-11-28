@@ -84,8 +84,7 @@ def qualifies_at_offer(rule, probability, reference, offered, *args):
         price, baseline = float(offered), float(reference)
     except (TypeError, ValueError):
         return False
-    return (math.isfinite(price) and rule(probability, baseline, *args)
-            and (price >= baseline or rule(probability, price, *args)))
+    return rule(probability, price, *args, reference_odds=baseline)
 
 def qualifies_ticket(rule, row):
     price = row.get("odds", row.get("selected_odds"))
@@ -96,25 +95,33 @@ def qualifies_ticket(rule, row):
     return quote.get("odds") == price and qualifies_at_offer(rule, probability, quote.get("referenceOdds"), price)
 
 def apply_prices(scored, records, now):
-    """Preserve reference-model eligibility and confirm the selected outcome at the available price."""
+    """Evaluate every eligible public forecast at the best offer for its outcome."""
     from inference.english_away_public import STRATEGY as AWAY, qualifies as away_qualifies
     from inference.public_additions import ENGLAND_HOME, qualifies
     from inference.bundesliga_draw_public import qualifies as draw_qualifies
     result = scored.copy()
     if result.empty:
         return result
-    selected = result["recommended_bet"].fillna("").ne("")
-    for idx, row in result.loc[selected].iterrows():
+    kept_at_reference = result["recommended_bet"].fillna("").ne("")
+    bundesliga_domain = (result["eligible_before_ev"].eq(True) if "eligible_before_ev" in result
+                         else kept_at_reference)
+    checked = 0
+    for idx, row in result.iterrows():
         league, outcome, strategy = row["league"], row["selected_outcome"], row["strategy_name"]
-        if not (strategy in (AWAY, ENGLAND_HOME) or (league == "Bundesliga" and outcome == "draw" and "__filter_" in strategy)):
+        bundesliga = league == "Bundesliga" and outcome == "draw" and "__filter_" in strategy
+        english = league == "EPL" and (strategy, outcome) in ((AWAY, "away_win"), (ENGLAND_HOME, "home_win"))
+        if not (english or bundesliga):
             continue
         result.at[idx,"recommended_bet"] = ""
+        if bundesliga and not bundesliga_domain.at[idx]:
+            continue
         if datetime.fromisoformat(str(row["kickoff_utc"])) - now < timedelta(minutes=5):
             continue
         quotes = match_offers(records, league, row["team_name"], row["opponent_name"], row["kickoff_utc"], outcome, now)
         p = float(row["predicted_probability"])
         if not quotes:
             continue
+        checked += 1
         best = quotes[0]
         price = best["odds"]
         reference = float(row["selected_odds"])
@@ -131,8 +138,9 @@ def apply_prices(scored, records, now):
             result.at[idx,"raw_expected_value"] = raw_ev
             result.at[idx,"expected_value"] = raw_ev if league == "Bundesliga" else p*price*.98-1
             result.at[idx,"probability_note"] = note(row.get("probability_note"), dict(best,referenceOdds=reference))
-    print(f"Cotes comparées : {int(selected.sum())} sélections initiales, "
-          f"{int(result['recommended_bet'].fillna('').ne('').sum())} confirmées.")
+    selected = result["recommended_bet"].fillna("").ne("")
+    print(f"Cotes comparées : {checked} pronostics avec offre, {int(selected.sum())} retenus, "
+          f"dont {int((selected & ~kept_at_reference).sum())} grâce à la cote comparée.")
     return result
 
 def dashboard_offers(snapshot, records, now):

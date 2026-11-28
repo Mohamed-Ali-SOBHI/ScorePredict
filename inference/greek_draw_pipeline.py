@@ -130,7 +130,7 @@ def selections(rows, probabilities, now, offers=None):
     picks = []
     for row, p in zip(rows, probabilities, strict=True):
         odds = row["prices"][1]
-        if LEAD <= datetime.fromisoformat(row["date"]) - now <= WINDOW and qualifies(p, odds):
+        if LEAD <= datetime.fromisoformat(row["date"]) - now <= WINDOW:
             pick = {k: row[k] for k in ("fixtureId", "homeTeam", "awayTeam", "date")} | dict(
                 odds=odds, modelProbability=float(p), recordedAt=now.isoformat(timespec="milliseconds"))
             if offers is not None:
@@ -139,6 +139,8 @@ def selections(rows, probabilities, now, offers=None):
                     continue
                 chosen = valid[0]
                 pick.update(odds=chosen["odds"], publishedQuote=dict(chosen,referenceOdds=odds))
+            elif not qualifies(p, odds):
+                continue
             picks.append(pick)
     return picks
 

@@ -12,11 +12,12 @@ STRATEGY = 'epl_away_logit_strict_2026_10_18'
 ACTIVATED_AT = '2026-10-18T15:10:26+00:00'
 
 
-def qualifies(probability, odds):
+def qualifies(probability, odds, *, reference_odds=None):
     import math
     try:
         p, price = float(probability), float(odds)
-        return math.isfinite(p) and 0 <= p <= 1 and 2 <= price <= 6 and p * price * .98 - 1 > .10
+        reference = price if reference_odds is None else float(reference_odds)
+        return math.isfinite(price) and 0 <= p <= 1 and 2 <= reference <= 6 and price >= 2 and p * price * .98 - 1 > .10
     except (ValueError, TypeError):
         return False
 

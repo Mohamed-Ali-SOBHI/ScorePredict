@@ -16,10 +16,11 @@ STRATEGIES = {
 }
 
 
-def qualifies(probability, odds):
+def qualifies(probability, odds, *, reference_odds=None):
     try:
         p, price = float(probability), float(odds)
-        return math.isfinite(p) and math.isfinite(price) and 0 <= p <= 1 and 1.2 <= price <= 10 and p * price * .98 - 1 > .02
+        reference = price if reference_odds is None else float(reference_odds)
+        return math.isfinite(price) and 0 <= p <= 1 and 1.2 <= reference <= 10 and price >= 1.2 and p * price * .98 - 1 > .02
     except (TypeError, ValueError):
         return False
 

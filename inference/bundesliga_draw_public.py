@@ -11,13 +11,14 @@ PRICE_HAIRCUT = .0
 EDGE_MIN = .04
 
 
-def qualifies(probability, odds, market_probability):
+def qualifies(probability, odds, market_probability, *, reference_odds=None):
     try:
         p, price, q = float(probability), float(odds), float(market_probability)
+        reference = price if reference_odds is None else float(reference_odds)
     except (ValueError, TypeError):
         return False
     return (all(math.isfinite(x) for x in (p, price, q))
-            and 0 <= p <= 1 and 0 <= q <= 1 and 2.2 <= price < 10
+            and 0 <= p <= 1 and 0 <= q <= 1 and 2.2 <= reference < 10 and price >= 2.2
             and p * price * (1 - PRICE_HAIRCUT) - 1 > EV_THRESHOLD
             and p - q >= EDGE_MIN)
 
