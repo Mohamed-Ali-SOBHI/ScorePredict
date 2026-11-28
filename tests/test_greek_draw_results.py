@@ -39,7 +39,10 @@ class GreekResultsTests(unittest.TestCase):
                          ("2 - 2", self.pick["odds"], self.pick["recordedAt"]))
         rebuilt = apply_publication_policy({"greekDrawStudy": merge_public_picks(published, [self.pick])})
         self.assertEqual(rebuilt["greekDrawStudy"], published)
-        self.assertEqual(rebuilt["summary"]["settledLiveBets"], 0)
+        self.assertEqual(rebuilt["summary"]["settledLiveBets"], 1)
+        self.assertEqual(rebuilt["summary"]["liveReturn"], 2.5)
+        self.assertEqual(rebuilt["activity"][0]["actualScore"], "2 - 2")
+        self.assertEqual(rebuilt, apply_publication_policy(rebuilt))
 
     def test_live_other_fixture_and_conflicting_scores_stay_pending(self):
         for board in [self.board.assign(status="UNCONFIRMED"), self.board.assign(result_event_id="9"),
@@ -48,6 +51,23 @@ class GreekResultsTests(unittest.TestCase):
                 published, _ = results.settle_greek_results([self.pick], self.now)
                 self.assertEqual(published, [self.pick])
                 update.assert_not_called()
+
+    def test_public_total_counts_one_approved_greek_result_at_the_original_price(self):
+        won = dict(self.pick, status="won", actualScore="2 - 2")
+        pending = dict(self.pick, fixtureId="espn:99", homeTeam="OFI Crete", awayTeam="Levadeiakos")
+        other = dict(id="de1", league="Bundesliga", outcome="draw", status="lost", profitUnits=-1)
+        snapshot = dict(greekDrawStudy=[won, dict(won, odds=4), pending], activity=[other])
+        data = apply_publication_policy(snapshot)
+        # A stale copy and a Greek row without a published receipt cannot enter the totals.
+        data["activity"].extend([dict(data["activity"][1], status="pending"),
+                                 dict(other, league="G1", id="unpublished")])
+        result = apply_publication_policy(data)
+        self.assertEqual(len(result["activity"]), 3)
+        self.assertEqual(result["tracking"]["verified"], 2)
+        self.assertEqual(result["tracking"]["won"], 1)
+        self.assertEqual(result["summary"]["liveProfitUnits"], 1.5)
+        self.assertEqual(result["performance"]["live"]["roi"], .75)
+        self.assertIsNone(next(row["profitUnits"] for row in result["activity"] if row["status"] == "pending"))
 
     def test_restores_settled_loss_even_when_source_is_offline(self):
         self.record.update(result_status="lost", actual_home_score=1, actual_away_score=2)

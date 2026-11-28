@@ -627,7 +627,13 @@ def main() -> None:
             portfolio_name=args.portfolio,
             generated_at=datetime.now(timezone.utc),
         )
-    changed = ledger_changed or greek_changed
+    accounting_changed = False
+    if args.include_greek:
+        from inference.publication_policy import apply_publication_policy
+        projected = apply_publication_policy(snapshot)
+        accounting_changed = projected != snapshot
+        snapshot = projected
+    changed = ledger_changed or greek_changed or accounting_changed
     if changed:
         snapshot_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -636,6 +642,7 @@ def main() -> None:
         "changed": changed,
         "ledgerChanged": ledger_changed,
         "greekJournalChanged": greek_changed,
+        "publicAccountingChanged": accounting_changed,
         "kickoffTimesRefreshed": refreshed_dates,
         **counters,
         "checkedAtParis": now.isoformat(),

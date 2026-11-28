@@ -55,7 +55,7 @@ function matchCards(data, now = Date.now()) {
     if (!(recorded <= now && recorded < kickoff)) continue;
     const started = kickoff <= now;
     if (started ? parisDay(kickoff) !== parisDay(now) : !visibleUpcoming(pick, now)) continue;
-    const row = {...pick, league:"G1", leagueLabel:"Super League grecque · Étude", outcomeLabel:"Match nul",
+    const row = {...pick, league:"G1", leagueLabel:"Super League grecque", outcomeLabel:"Match nul",
       publicStrategyLabel:"Grèce · match nul", research:true, started};
     if (!cards.has(key(row))) cards.set(key(row), row);
   }

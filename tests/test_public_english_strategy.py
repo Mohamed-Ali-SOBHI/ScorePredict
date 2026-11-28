@@ -33,7 +33,7 @@ class PublicEnglishTests(unittest.TestCase):
         self.assertEqual(len(result['predictions']),1)
         self.assertEqual(len(result['activity']),1)
         self.assertEqual(result['predictions'][0]['stakeUnits'],1)
-        self.assertEqual(result['meta']['publicLeagues'],['Bundesliga','EPL','Ligue_1'])
+        self.assertEqual(result['meta']['publicLeagues'],['Bundesliga','EPL','G1','Ligue_1'])
         self.assertEqual(source,saved)
         self.assertEqual(result,apply_publication_policy(result))
 

@@ -148,7 +148,7 @@ const studyPick = {date:'2026-11-28T18:00:00Z', homeTeam:'Home', awayTeam:'Away'
 context.studyData = {predictions:[], activity:[], greekDrawStudy:[studyPick, studyPick]};
 const studyTime = Date.parse('2026-11-28T12:00:00Z');
 assert.equal(evaluate(`matchCards(studyData,${studyTime}).length`), 1);
-assert.match(evaluate(`compactMatchMarkup(matchCards(studyData,${studyTime})[0])`), /Super League grecque · Étude/);
+assert.match(evaluate(`compactMatchMarkup(matchCards(studyData,${studyTime})[0])`), /Super League grecque/);
 assert.equal(evaluate(`currentSeasonData(studyData,${studyTime}).performance.metrics.betCount`), 0);
 assert.equal(evaluate("matchCards(studyData, Date.parse('2026-11-27T22:59:00Z')).length"), 0);
 assert.equal(evaluate("matchCards(studyData, Date.parse('2026-11-28T18:00:00Z'))[0].started"), true);
@@ -157,6 +157,16 @@ context.settledGreek = {...studyPick, status:'won', actualScore:'2 - 2', profitU
 const greekCard = evaluate("compactMatchMarkup(matchCards({predictions:[],greekDrawStudy:[settledGreek]},Date.parse('2026-11-28T20:19:00Z'))[0])");
 assert.match(greekCard,/Gagné/);
 assert.match(greekCard,/2 - 2/);
+const greekRule = {league:'G1', outcome:'draw', id:'study_greek_draw_price_2026_27', label:'Grèce · match nul'};
+context.greekAccounting = {predictions:[], meta:{publicStrategies:[greekRule]}, activity:[
+  {...context.settledGreek, league:'G1', outcome:'draw', outcomeLabel:'Match nul', recommended:true, strategy:greekRule.id},
+  {...studyPick, league:'G1', homeTeam:'Other', outcome:'draw', recommended:true, strategy:greekRule.id, status:'pending'}
+]};
+const greekSeason = evaluate("currentSeasonData(greekAccounting, Date.parse('2026-11-28T21:00:00Z'))");
+assert.equal(greekSeason.performance.metrics.betCount, 1);
+assert.equal(greekSeason.performance.live.roi, 2.5);
+assert.equal(greekSeason.performance.strategies[0].profit, 2.5);
+assert.match(evaluate("resultMarkup(greekAccounting.activity[0])"), /2 - 2/);
 
 evaluate(`
   const archivedTicket={...choice,id:'archived-italian',homeTeam:'AC Milan',awayTeam:'Atalanta',league:'Serie_A',

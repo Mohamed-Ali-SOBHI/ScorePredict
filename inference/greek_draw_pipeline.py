@@ -20,6 +20,7 @@ from data_pipeline.http_retry import get
 from inference.greek_draw_journal import PORTFOLIO, merge_public_picks, stored_result
 from inference import best_prices
 from inference.public_additions import qualifies
+from inference.publication_policy import apply_publication_policy
 from inference.supabase_prediction_store import configuration, request_headers
 from train.make_dataset import add_market_implied_features
 
@@ -202,6 +203,7 @@ def main():
     snapshot = json.loads(DASHBOARD.read_text(encoding="utf-8-sig"))
     settled = [p for p in history if p["fixtureId"] in held and p.get("status") in {"won", "lost"}]
     snapshot["greekDrawStudy"] = merge_public_picks(published, settled, eligible)
+    snapshot = apply_publication_policy(snapshot)
     snapshot["currentOffers"] = best_prices.dashboard_offers(snapshot, offers, now)
     temp = DASHBOARD.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")

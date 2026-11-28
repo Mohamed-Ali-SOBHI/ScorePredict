@@ -1,4 +1,4 @@
-"""Public projection of the prospective Greek draw study, independent of live betting totals."""
+"""Original pre-match Greek draw tickets and their confirmed results."""
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -10,6 +10,13 @@ from inference.best_prices import qualifies_ticket
 SEED = Path(__file__).with_name("greek_draw_picks.json")
 PORTFOLIO = "study_greek_draw_price_2026_27"
 FIELDS = ("fixtureId", "date", "homeTeam", "awayTeam", "odds", "modelProbability", "recordedAt")
+
+
+def activity_row(pick):
+    return {**pick, "id": PORTFOLIO + "|" + pick["fixtureId"], "league": "G1",
+            "leagueLabel": "Super League grecque", "strategy": PORTFOLIO, "outcome": "draw",
+            "outcomeLabel": "Match nul", "recommended": True, "stakeUnits": 1,
+            "status": pick.get("status", "pending"), "profitUnits": pick.get("profitUnits")}
 
 
 def draw_result(home_score, away_score, odds):
