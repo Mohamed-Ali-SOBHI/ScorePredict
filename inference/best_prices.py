@@ -11,6 +11,7 @@ CAPTURE = ROOT / "inference/output/best_prices/coteur.json"
 MAX_AGE = timedelta(minutes=30)
 NOTE_MARKER = " | coteur="
 ALIASES = {
+    "estac troyes": "troyes",
     "fsv mainz 05":"mainz 05", "hambourg sv":"hamburger sv", "sv elversberg 07":"elversberg",
     "sc friburg":"freiburg", "eintracht francfort":"eintracht frankfurt",
     "nottingham":"nottingham forest", "werder breme":"werder bremen",
@@ -62,10 +63,18 @@ def match_offers(records, league, home, away, kickoff, outcome, now):
         return []
     books = {}
     for row in record["offers"]:
+        if league == "Ligue_1":
+            triplet = [row["prices"].get(side) for side in ("home_win", "draw", "away_win")]
+            if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 1 for v in triplet):
+                continue
+            if not .98 <= sum(1 / v for v in triplet) <= 1.25:
+                continue
         price = row["prices"].get(outcome)
         if isinstance(price, (int, float)) and math.isfinite(price) and price > 1 and row["book"]:
             books.setdefault(row["book"], set()).add(price)
     valid = [(name, next(iter(prices))) for name, prices in books.items() if len(prices) == 1]
+    if league == "Ligue_1" and len(valid) < 3:
+        return []
     return [dict(bookmaker=b, odds=v, checkedAt=record["at"], books=len(valid), source="https://www.coteur.com"+record["href"])
             for b,v in sorted(valid, key=lambda pair: (-pair[1], pair[0]))]
 
@@ -97,7 +106,7 @@ def qualifies_ticket(rule, row):
 def apply_prices(scored, records, now):
     """Evaluate every eligible public forecast at the best offer for its outcome."""
     from inference.english_away_public import STRATEGY as AWAY, qualifies as away_qualifies
-    from inference.public_additions import ENGLAND_HOME, qualifies
+    from inference.public_additions import STRATEGIES, qualifies
     from inference.bundesliga_draw_public import qualifies as draw_qualifies
     result = scored.copy()
     if result.empty:
@@ -109,8 +118,9 @@ def apply_prices(scored, records, now):
     for idx, row in result.iterrows():
         league, outcome, strategy = row["league"], row["selected_outcome"], row["strategy_name"]
         bundesliga = league == "Bundesliga" and outcome == "draw" and "__filter_" in strategy
-        english = league == "EPL" and (strategy, outcome) in ((AWAY, "away_win"), (ENGLAND_HOME, "home_win"))
-        if not (english or bundesliga):
+        home = strategy in STRATEGIES and league == STRATEGIES[strategy]["league"] and outcome == STRATEGIES[strategy]["outcome"]
+        english_away = league == "EPL" and strategy == AWAY and outcome == "away_win"
+        if not (home or english_away or bundesliga):
             continue
         result.at[idx,"recommended_bet"] = ""
         if bundesliga and not bundesliga_domain.at[idx]:
@@ -127,7 +137,7 @@ def apply_prices(scored, records, now):
         reference = float(row["selected_odds"])
         if strategy == AWAY:
             eligible = qualifies_at_offer(away_qualifies, p, reference, price)
-        elif strategy == ENGLAND_HOME:
+        elif home:
             eligible = qualifies_at_offer(qualifies, p, reference, price)
         else:
             eligible = qualifies_at_offer(draw_qualifies, p, reference, price, row["market_probability"])

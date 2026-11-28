@@ -17,13 +17,13 @@ from inference.english_away_public import STRATEGY as ENGLISH_STRATEGY, ACTIVATE
 from inference.bundesliga_draw_public import (VERSION as DRAW_FILTER_VERSION,
     ACTIVATED_AT as DRAW_FILTER_ACTIVATED_AT, EV_THRESHOLD, PRICE_HAIRCUT, EDGE_MIN)
 from inference.public_additions import (STRATEGIES as ADDITIONS, BUNDESLIGA as XGB_STRATEGY,
-    ACTIVATED_AT as ADDITIONS_ACTIVATED_AT, public_addition_row)
+    FRANCE_ACTIVATED_AT, public_addition_row)
 
-VERSION = 'three_public_strategies_2026_11_23'
+VERSION = 'four_public_strategies_2026_11_28'
 ACTIVATED_AT = '2026-10-18T12:09:15+00:00'
 PRIVATE_PORTFOLIO = 'observation_italy_epl_2026_10_18'
 PRIVATE_FREEZE_DATE = '2026-10-18'
-PUBLIC_LEAGUES = frozenset({'Bundesliga','EPL'})
+PUBLIC_LEAGUES = frozenset({'Bundesliga','EPL','Ligue_1'})
 PRIVATE_LEAGUES = frozenset({'Serie_A','EPL'})
 
 
@@ -79,7 +79,7 @@ def apply_publication_policy(payload):
     from inference.greek_draw_journal import merge_public_picks
     data['greekDrawStudy'] = merge_public_picks(data.get('greekDrawStudy', []))
     meta=data.setdefault('meta',{})
-    meta.update(publicationVersion=VERSION,publicationActivatedAt='2026-11-23T12:38:00+00:00',
+    meta.update(publicationVersion=VERSION,publicationActivatedAt=FRANCE_ACTIVATED_AT,
         publicLeagues=sorted(PUBLIC_LEAGUES),publicOutcomes=['draw','away_win','home_win'],stakeUnits=1,
         publicStrategies=[{'league':'Bundesliga','outcome':'draw','label':'Bundesliga · match nul',
                            'excludeStrategyIds':[XGB_STRATEGY],
@@ -92,7 +92,7 @@ def apply_publication_policy(payload):
                            'activatedAt':ENGLISH_ACTIVATED_AT,'trainingMaxSeason':2024}]
                          + [dict(id=identity,league=spec['league'],outcome=spec['outcome'],label=spec['label'],
                                  oddsMin=1.2,oddsMax=10,evThreshold=spec['threshold'],priceHaircut=.02,
-                                 activatedAt=ADDITIONS_ACTIVATED_AT,trainingMaxSeason=2024)
+                                 activatedAt=spec['activated_at'],trainingMaxSeason=2024)
                             for identity,spec in ADDITIONS.items()],
         historyScope='published_tickets_of_current_public_strategies',
         historyPolicyActivatedAt='2026-11-23T12:38:00+00:00')

@@ -5,14 +5,18 @@ from pathlib import Path
 import os
 import subprocess
 import sys
-from inference.best_prices import qualifies_ticket
+from inference.best_prices import is_recent, public_quote, qualifies_ticket
 
 ACTIVATED_AT = '2026-10-25T19:23:42+00:00'
 BUNDESLIGA = 'public_bundesliga_xgb_2026_10_25'
 ENGLAND_HOME = 'public_epl_home_price_2026_10_25'
+FRANCE_HOME = 'public_ligue1_home_epl_price_2026_11_28'
+FRANCE_ACTIVATED_AT = '2026-11-28T14:52:00+00:00'
 STRATEGIES = {
     ENGLAND_HOME: dict(league='EPL', outcome='home_win', model='local_price_only', threshold=.02,
-                      label='Premier League · victoire à domicile'),
+                      label='Premier League · victoire à domicile', activated_at=ACTIVATED_AT, train_league='EPL'),
+    FRANCE_HOME: dict(league='Ligue_1', outcome='home_win', model='local_price_only', threshold=.02,
+                      label='Ligue 1 · victoire à domicile', activated_at=FRANCE_ACTIVATED_AT, train_league='EPL'),
 }
 
 
@@ -33,8 +37,14 @@ def public_addition_row(row, strategy):
         return False
     try:
         stamp = datetime.fromisoformat(row.get('recordedAt', row.get('prediction_generated_at_utc', '')).replace('Z', '+00:00'))
-        if stamp < datetime.fromisoformat(ACTIVATED_AT):
+        if stamp < datetime.fromisoformat(spec['activated_at']):
             return False
+        if strategy == FRANCE_HOME:
+            kickoff = datetime.fromisoformat((row.get('kickoff_utc') or row.get('date', '')).replace('Z', '+00:00'))
+            quote = row.get('publishedQuote') or public_quote(row.get('probability_note')).get('publishedQuote', {})
+            if (stamp >= kickoff or not quote.get('bookmaker') or quote.get('books', 0) < 3
+                    or not is_recent(quote.get('checkedAt'), stamp)):
+                return False
     except (ValueError, TypeError, AttributeError):
         return False
     return qualifies_ticket(qualifies, row)
@@ -80,7 +90,7 @@ def select_public_bets(scored, existing=None, portfolio=None):
         return candidates
     if candidates.fixture_id.isna().any() or candidates.fixture_id.astype(str).str.strip().eq('').any():
         raise ValueError('A public bet needs a verified fixture ID')
-    candidates['_priority'] = candidates.strategy_name.map({ENGLAND_HOME:1}).fillna(0)
+    candidates['_priority'] = candidates.strategy_name.isin(STRATEGIES).astype(int)
     candidates = candidates.sort_values('_priority', kind='stable').drop_duplicates('fixture_id', keep='first')
     candidates['strategy_names'] = candidates.strategy_name
     if existing is not None and not existing.empty:

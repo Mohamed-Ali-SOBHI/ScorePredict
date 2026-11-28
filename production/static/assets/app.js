@@ -780,7 +780,7 @@ function renderDashboard(data) {
     if (serviceNotice) {
       const message = data.meta.serviceNotice || '';
       const redundant = message.startsWith('Sélections exceptionnelles : xG Sportmonks ;')
-        || message.startsWith('Understat indisponible : nouveaux paris limités à Angleterre domicile.');
+        || message.startsWith('Understat indisponible :');
       serviceNotice.textContent = redundant ? '' : message;
       serviceNotice.hidden = !serviceNotice.textContent;
     }

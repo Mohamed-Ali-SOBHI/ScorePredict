@@ -6,7 +6,7 @@ import pandas as pd
 from inference import best_prices as prices
 from inference.greek_draw_pipeline import selections
 from inference.greek_draw_journal import merge_public_picks
-from inference.public_additions import ENGLAND_HOME
+from inference.public_additions import ENGLAND_HOME, FRANCE_HOME
 from inference.english_away_public import STRATEGY as ENGLAND_AWAY
 from inference.publication_policy import public_row
 from production.dashboard import DashboardService
@@ -40,6 +40,30 @@ class BestPricesTests(unittest.TestCase):
         self.assertFalse(self.offers([r],now=datetime.fromisoformat(self.kickoff)))
         r['offers'].append(dict(book='B',prices={'draw':5}))
         self.assertEqual([q['bookmaker'] for q in self.offers([r])],['A'])
+
+    def test_french_home_requires_three_complete_books_and_a_pre_match_publication(self):
+        at = datetime(2026, 11, 28, 16, tzinfo=timezone.utc)
+        kickoff = "2026-11-28T19:45:00Z"
+        offers = [dict(book=b, prices=dict(home_win=h, draw=3.5, away_win=3.0))
+                  for b, h in [('A', 2.05), ('B', 2.10), ('C', 2.20)]]
+        record = self.market(league='Ligue_1', home='Nice', away='ESTAC Troyes', kickoff=kickoff,
+                             at=at.isoformat(), offers=offers)
+        row = dict(league='Ligue_1', strategy_name=FRANCE_HOME, team_name='Nice', opponent_name='Troyes',
+                   kickoff_utc=kickoff, selected_outcome='home_win', selected_odds=2, predicted_probability=.5,
+                   recommended_bet='')
+        def score(books):
+            return prices.apply_prices(pd.DataFrame([row]), [dict(record, offers=books)], at).iloc[0]
+        self.assertFalse(score(offers[:2] + [dict(book='A', prices=offers[0]['prices']),
+                         dict(book='D', prices={'home_win': 9}),
+                         dict(book='E', prices=dict(home_win=9, draw=9, away_win=9))]).recommended_bet)
+        selected = score(offers)
+        self.assertEqual((selected.recommended_bet, selected.selected_odds), ('home_win', 2.20))
+        ticket = dict(league='Ligue_1', strategy=FRANCE_HOME, odds=2.20, modelProbability=.5,
+                      outcome='home_win', date=kickoff, recordedAt=at.isoformat(), **prices.public_quote(selected.probability_note))
+        self.assertTrue(public_row(ticket))
+        for override in [dict(recordedAt=kickoff), dict(recordedAt='2026-11-27T12:00:00Z'), dict(publishedQuote={}),
+                         dict(outcome='draw'), dict(league='Serie_A')]:
+            self.assertFalse(public_row(dict(ticket, **override)))
 
     def test_qualification_at_execution_and_immutable_model_inputs(self):
         row=dict(league="Bundesliga", selected_outcome="draw", team_name="Mainz 05", opponent_name="Union Berlin",

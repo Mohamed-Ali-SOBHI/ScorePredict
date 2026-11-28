@@ -54,8 +54,11 @@ def get_leagues(args: argparse.Namespace) -> list[str]:
         strategies = PORTFOLIO_PRESETS[args.portfolio]
     except KeyError as exc:
         raise KeyError(f"Unknown portfolio preset: {args.portfolio}") from exc
-    leagues = sorted({strategy.bet_league for strategy in strategies})
-    return leagues
+    leagues = {strategy.bet_league for strategy in strategies}
+    if args.portfolio == DEFAULT_PORTFOLIO_NAME:
+        from inference.public_additions import STRATEGIES
+        leagues.update(spec['league'] for spec in STRATEGIES.values())
+    return sorted(leagues)
 
 
 def main() -> None:

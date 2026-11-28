@@ -33,6 +33,8 @@ def lower_probability(samples, probability):
 
 
 def decision(row, calibration, now):
+    if row.get('league') not in {'EPL', 'Bundesliga'}:
+        return None
     if row.get("recommended") is not True or row.get("historicalOnly") or not public_row(row):
         return None
     if row.get("status") != "pending":

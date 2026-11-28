@@ -126,20 +126,25 @@ import pandas as pd
 kickoff=(pd.Timestamp.now(tz='UTC')+pd.Timedelta(hours=6)).floor('min')
 uk=kickoff.tz_convert('Europe/London')
 body=('Div,Date,Time,HomeTeam,AwayTeam,B365H,B365D,B365A\\n'
-      f'E0,{uk:%d/%m/%Y},{uk:%H:%M},Arsenal,Chelsea,2.3,3.4,3.1\\n').encode()
+      f'E0,{uk:%d/%m/%Y},{uk:%H:%M},Arsenal,Chelsea,2.3,3.4,3.1\\n'
+      f'F1,{uk:%d/%m/%Y},{uk:%H:%M},Paris SG,Le Mans,2.3,3.4,3.1\\n').encode()
 def fetch(url,**kwargs):
  assert url=='https://www.football-data.co.uk/fixtures.csv',url
  return Mock(content=body)
 with tempfile.TemporaryDirectory() as folder:
  path=Path(folder);catalog=path/'catalog.csv';output=path/'scored.csv'
  pd.DataFrame([dict(league='EPL',fixture_id='sporty:1',schedule_source='sportytrader_jsonld_utc',
-   kickoff_utc=kickoff.isoformat(),home_team='Arsenal',away_team='Chelsea')]).to_csv(catalog,index=False)
+   kickoff_utc=kickoff.isoformat(),home_team='Arsenal',away_team='Chelsea'),
+   dict(league='Ligue_1',fixture_id='sporty:2',schedule_source='sportytrader_jsonld_utc',
+   kickoff_utc=kickoff.isoformat(),home_team='PSG',away_team='Le Mans FC')]).to_csv(catalog,index=False)
  sys.argv=['worker','--catalog',str(catalog),'--output',str(output),'--price-only']
  with patch('requests.get',side_effect=fetch) as request:
   runpy.run_path('inference/public_additions_worker.py',run_name='__main__')
   assert request.call_count==1
  result=pd.read_csv(output)
- assert len(result)==1 and result.iloc[0].strategy_name=='public_epl_home_price_2026_10_25'
+ assert set(result.strategy_name)=={'public_epl_home_price_2026_10_25','public_ligue1_home_epl_price_2026_11_28'}
+ assert len(result)==2 and set(result.train_league)=={'EPL'} and set(result.bet_league)=={'EPL','Ligue_1'}
+ assert result.predicted_probability.nunique()==1
  audit=json.loads(next(path.glob('capture-*/audit.json')).read_text())
  assert len(audit['forecasts'][0]['features'])==12
  assert audit['forecasts'][0]['history']['sports_required'] is False

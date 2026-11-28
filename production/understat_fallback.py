@@ -14,14 +14,13 @@ import requests
 from inference.english_away_public import fixed_unit_stakes
 from inference.live_tracking import append_tracking_rows, build_tracking_rows
 from inference.portfolio_presets import DEFAULT_PORTFOLIO_NAME
-from inference.public_additions import ENGLAND_HOME, select_public_bets
+from inference.public_additions import STRATEGIES, select_public_bets
 from inference.publication_policy import apply_publication_policy
 from inference.result_monitor import update_public_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'inference/output/understat_fallback'
-NOTICE = ('Understat indisponible : nouveaux paris limités à Angleterre domicile. '
-          'Les autres stratégies sont en pause ; les paris publiés restent suivis.')
+NOTICE = 'Understat indisponible : les stratégies fondées sur les cotes restent actives.'
 EXPERIMENT_NOTICE = ('Sélections exceptionnelles : xG Sportmonks ; pressing Bundesliga indisponible. '
                      'Cotes Bet365 indicatives, relevées via un comparateur.')
 
@@ -108,12 +107,13 @@ def publish(recover_bundesliga=False, manual_review=False):
     write(OUT / 'previous_dashboard.json', published['dashboard'])
     catalog = OUT / 'fixtures.csv'
     run('-m', 'inference.fetch_sportytrader_portfolio_odds', '--next-24-hours', '--leagues',
-        'Bundesliga,EPL' if recover_bundesliga else 'EPL', '--output', catalog)
+        'Bundesliga,EPL,Ligue_1' if recover_bundesliga else 'EPL,Ligue_1', '--allow-partial-leagues', '--output', catalog)
     scored_path = OUT / 'scored.csv'
     run(ROOT / 'inference/public_additions_worker.py', '--catalog', catalog, '--output', scored_path, '--price-only')
     scored = pd.read_csv(scored_path)
     if not scored.empty:
-        if set(scored.strategy_name) != {ENGLAND_HOME} or set(scored.league) != {'EPL'}:
+        expected_leagues = scored.strategy_name.map({k:v['league'] for k,v in STRATEGIES.items()})
+        if not (scored.league.eq(expected_leagues) & scored.selected_outcome.eq('home_win')).all():
             raise ValueError('Unexpected strategy in outage mode')
         scored['recommended_bet'] = scored.recommended_bet.fillna('')
         scored['date'] = pd.to_datetime(scored.kickoff_utc, utc=True).dt.tz_convert('Europe/Paris')

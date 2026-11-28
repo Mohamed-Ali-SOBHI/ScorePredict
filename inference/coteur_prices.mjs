@@ -7,6 +7,7 @@ const root = "https://www.coteur.com";
 const leagues = {
   Bundesliga: "/cotes/foot/allemagne/bundesliga-d1",
   EPL: "/cotes/foot/angleterre/premier-league",
+  Ligue_1: "/cotes/foot/france/ligue-1",
   G1: "/cotes/foot/grece/super-league-2",
 };
 

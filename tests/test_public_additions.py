@@ -44,7 +44,7 @@ class PublicAdditionsTests(unittest.TestCase):
             result=apply_publication_policy(source)
             self.assertEqual(len(result['activity']), int(identity == ENGLAND_HOME))
             self.assertEqual(len(result['predictions']), int(identity == ENGLAND_HOME))
-            self.assertEqual(len(result['meta']['publicStrategies']),3)
+            self.assertEqual(len(result['meta']['publicStrategies']),4)
             self.assertEqual(source,saved);self.assertEqual(result,apply_publication_policy(result))
             for changes in [dict(recordedAt='2026-10-24T12:00:00Z'),dict(recordedAt='2026-10-26T12:00:00'),dict(odds=11),dict(portfolio_name='observation_private'),dict(outcome='away_win')]:
                 row=dict(ticket,**changes)
