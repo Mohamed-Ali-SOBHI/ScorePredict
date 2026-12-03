@@ -2,7 +2,7 @@ import copy,json,os,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import pandas as pd
-from inference.public_additions import BUNDESLIGA,ENGLAND_HOME,ACTIVATED_AT,qualifies,select_public_bets,score_public_additions
+from inference.public_additions import BUNDESLIGA,ENGLAND_HOME,FRANCE_HOME,ACTIVATED_AT,qualifies,select_public_bets,score_public_additions
 from inference.publication_policy import apply_publication_policy
 from inference.english_away_public import STRATEGY as AWAY
 
@@ -20,14 +20,14 @@ class PublicAdditionsTests(unittest.TestCase):
         self.assertEqual(len(selected),2)
         rows[1]['recommended_bet']='';rows[3]['recommended_bet']=''
         selected=select_public_bets(pd.DataFrame(rows))
-        self.assertEqual(set(selected.strategy_names),{ENGLAND_HOME})
+        self.assertTrue(selected.empty)
 
     def test_published_match_cannot_switch_outcome_or_strategy_on_later_run(self):
         held=self.row(ENGLAND_HOME,'english','home_win',portfolio_name='public',recommended=True)
         held['strategy_names']=ENGLAND_HOME
         ledger=pd.DataFrame([held]);saved=ledger.copy(deep=True)
         self.assertTrue(select_public_bets(pd.DataFrame([self.row(AWAY,'english','away_win')]),ledger,'public').empty)
-        self.assertEqual(len(select_public_bets(pd.DataFrame([self.row(ENGLAND_HOME,'english','home_win')]),ledger,'public')),1)
+        self.assertTrue(select_public_bets(pd.DataFrame([self.row(ENGLAND_HOME,'english','home_win')]),ledger,'public').empty)
         ledger['fixture_id']=''
         self.assertTrue(select_public_bets(pd.DataFrame([self.row(AWAY,'new-id','away_win')]),ledger,'public').empty)
         self.assertEqual(saved.iloc[0].selected_odds,4.)
@@ -42,9 +42,9 @@ class PublicAdditionsTests(unittest.TestCase):
             ticket=dict(strategy=identity,league=league,outcome=outcome,recordedAt=ACTIVATED_AT,date='2026-10-27T19:00:00Z',odds=4,modelProbability=.4,status='pending')
             source=dict(activity=[ticket],predictions=[ticket]);saved=copy.deepcopy(source)
             result=apply_publication_policy(source)
-            self.assertEqual(len(result['activity']), int(identity == ENGLAND_HOME))
-            self.assertEqual(len(result['predictions']), int(identity == ENGLAND_HOME))
-            self.assertEqual(len(result['meta']['publicStrategies']),5)
+            self.assertEqual(result['activity'], [])
+            self.assertEqual(result['predictions'], [])
+            self.assertEqual(len(result['meta']['publicStrategies']),4)
             self.assertEqual(source,saved);self.assertEqual(result,apply_publication_policy(result))
             for changes in [dict(recordedAt='2026-10-24T12:00:00Z'),dict(recordedAt='2026-10-26T12:00:00'),dict(odds=11),dict(portfolio_name='observation_private'),dict(outcome='away_win')]:
                 row=dict(ticket,**changes)
@@ -52,7 +52,7 @@ class PublicAdditionsTests(unittest.TestCase):
 
     def test_worker_abstentions_and_canonical_mapping(self):
         def fake(command,**kw):
-            pd.DataFrame([dict(fixture_id='game',kickoff_utc='2026-10-27T19:00:00Z',strategy_name=ENGLAND_HOME,
+            pd.DataFrame([dict(fixture_id='game',kickoff_utc='2026-10-27T19:00:00Z',strategy_name=FRANCE_HOME,
                 selected_outcome='home_win',recommended_bet='')]).to_csv(command[-1],index=False)
         with tempfile.TemporaryDirectory() as folder,patch('subprocess.run',side_effect=fake):
             scored=score_public_additions('catalog.csv',pd.DataFrame([dict(fixture_id='game',match_id='canonical')]),folder)

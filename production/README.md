@@ -306,8 +306,8 @@ Understat « We will come back soon » active le mode temporaire
 `production.understat_fallback`. Un certificat invalide, un HTTP permanent ou
 un contenu inattendu reste une erreur, sans contourner les contrôles.
 
-Ce mode calcule les victoires à domicile de Premier League et de Ligue 1
-avec les trois modèles anglais figés. La France exige trois bookmakers
+Ce mode calcule les victoires à domicile en Ligue 1
+avec les modèles anglais figés. La sélection exige trois bookmakers
 avec des cotes 1N2 complètes. Les douze entrées proviennent du triplet Bet365
 Football-Data déjà utilisé. Le calendrier JSON-LD Sportytrader doit être unique
 et son horaire doit correspondre à celui de Football-Data (heure britannique).

@@ -142,9 +142,8 @@ with tempfile.TemporaryDirectory() as folder:
   runpy.run_path('inference/public_additions_worker.py',run_name='__main__')
   assert request.call_count==1
  result=pd.read_csv(output)
- assert set(result.strategy_name)=={'public_epl_home_price_2026_10_25','public_ligue1_home_epl_price_2026_11_28'}
- assert len(result)==2 and set(result.train_league)=={'EPL'} and set(result.bet_league)=={'EPL','Ligue_1'}
- assert result.predicted_probability.nunique()==1
+ assert set(result.strategy_name)=={'public_ligue1_home_epl_price_2026_11_28'}
+ assert len(result)==1 and set(result.train_league)=={'EPL'} and set(result.bet_league)=={'Ligue_1'}
  audit=json.loads(next(path.glob('capture-*/audit.json')).read_text())
  assert len(audit['forecasts'][0]['features'])==12
  assert audit['forecasts'][0]['history']['sports_required'] is False
@@ -159,6 +158,10 @@ with tempfile.TemporaryDirectory() as folder:
             predicted_probability=.6, prediction_generated_at_utc='2026-11-01T10:00:00Z',
             portfolio_name=DEFAULT_PORTFOLIO_NAME, recommended=True, result_status='won',
             realized_profit_units=1.3, actual_home_score=2, actual_away_score=1, stake_eur=2.5)])
+        away = dict(ledger.iloc[0], snapshot_key='saved-away', fixture_id='sporty:away',
+                    team_name='Everton', selected_outcome='away_win', strategy_names='epl_away_logit_strict_2026_10_18',
+                    actual_home_score=1, actual_away_score=2)
+        ledger = pd.concat([ledger, pd.DataFrame([away])], ignore_index=True)
         original = dict(meta=dict(activePortfolio=DEFAULT_PORTFOLIO_NAME, latestPredictionAt='2026-11-01T10:00:00Z'),
                         activity=[], predictions=[], quality={'generatedAt': '2026-11-01T10:00:00Z'})
         saved = copy.deepcopy(original)
@@ -167,6 +170,7 @@ with tempfile.TemporaryDirectory() as folder:
         self.assertEqual(result['meta']['latestPredictionAt'], saved['meta']['latestPredictionAt'])
         self.assertEqual(result['quality']['generatedAt'], saved['quality']['generatedAt'])
         self.assertEqual(result['summary']['liveProfitUnits'], 1.3)
+        self.assertEqual([row['outcome'] for row in result['activity']], ['away_win'])
         self.assertEqual(result['activity'][0]['odds'], 2.3)
         self.assertEqual(result['activity'][0]['status'], 'won')
         self.assertEqual(result['predictions'], [])

@@ -2,6 +2,7 @@ import copy
 from datetime import datetime,timezone,timedelta
 import unittest
 from inference.publication_policy import apply_publication_policy,VERSION
+from inference.public_additions import ENGLAND_HOME
 
 
 class PublicationPolicyTests(unittest.TestCase):
@@ -65,6 +66,29 @@ class PublicationPolicyTests(unittest.TestCase):
         data=apply_publication_policy(source)
         self.assertIsNone(data['summary']['liveProfitUnits'])
         self.assertIsNone(data['performance']['live']['roi'])
+
+    def test_retired_english_home_excludes_wins_losses_pending_and_offers(self):
+        source = self.snapshot()
+        bundes = source['activity'][1]
+        for status, profit in [('won', 1.3), ('lost', -1), ('pending', 0)]:
+            row = dict(bundes, id='home-' + status, league='EPL', outcome='home_win',
+                       strategy=ENGLAND_HOME, recordedAt='2026-11-01T10:00:00Z',
+                       odds=2.3, modelProbability=.6, status=status, profitUnits=profit)
+            source['activity'].append(row)
+            if status == 'pending':
+                source['predictions'].append(row)
+        offers = [dict(league=league, outcome=outcome) for league, outcome in
+                  [('EPL', 'home_win'), ('EPL', 'away_win'), ('Ligue_1', 'home_win')]]
+        source['currentOffers'] = offers
+        archive = copy.deepcopy(source)
+        data = apply_publication_policy(source)
+        self.assertEqual(source, archive)
+        self.assertEqual(data['activity'], [bundes])
+        self.assertEqual(data['summary']['liveProfitUnits'], 3.27)
+        self.assertEqual(data['summary']['liveReturn'], 3.27)
+        self.assertEqual(data['summary']['settledLiveBets'], 1)
+        self.assertEqual(data['currentOffers'], offers[1:])
+        self.assertEqual(data, apply_publication_policy(data))
 
     def test_bundesliga_home_and_away_bets_are_not_public(self):
         source=self.snapshot()

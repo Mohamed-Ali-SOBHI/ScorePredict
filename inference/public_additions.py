@@ -12,9 +12,8 @@ BUNDESLIGA = 'public_bundesliga_xgb_2026_10_25'
 ENGLAND_HOME = 'public_epl_home_price_2026_10_25'
 FRANCE_HOME = 'public_ligue1_home_epl_price_2026_11_28'
 FRANCE_ACTIVATED_AT = '2026-11-28T14:52:00+00:00'
+RETIRED_STRATEGIES = frozenset({BUNDESLIGA, ENGLAND_HOME})
 STRATEGIES = {
-    ENGLAND_HOME: dict(league='EPL', outcome='home_win', model='local_price_only', threshold=.02,
-                      label='Premier League · victoire à domicile', activated_at=ACTIVATED_AT, train_league='EPL'),
     FRANCE_HOME: dict(league='Ligue_1', outcome='home_win', model='local_price_only', threshold=.02,
                       label='Ligue 1 · victoire à domicile', activated_at=FRANCE_ACTIVATED_AT, train_league='EPL'),
 }
@@ -85,7 +84,7 @@ def select_public_bets(scored, existing=None, portfolio=None):
     from inference.kickoff_time import paris_date_key
     if scored.empty or 'recommended_bet' not in scored:
         return scored.iloc[0:0].copy()
-    candidates = scored[scored.recommended_bet.fillna('').ne('') & scored.strategy_name.ne(BUNDESLIGA)].copy()
+    candidates = scored[scored.recommended_bet.fillna('').ne('') & ~scored.strategy_name.isin(RETIRED_STRATEGIES)].copy()
     if candidates.empty:
         return candidates
     if candidates.fixture_id.isna().any() or candidates.fixture_id.astype(str).str.strip().eq('').any():

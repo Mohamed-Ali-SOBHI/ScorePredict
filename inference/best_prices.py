@@ -106,7 +106,7 @@ def qualifies_ticket(rule, row):
 def apply_prices(scored, records, now):
     """Evaluate every eligible public forecast at the best offer for its outcome."""
     from inference.english_away_public import STRATEGY as AWAY, qualifies as away_qualifies
-    from inference.public_additions import STRATEGIES, qualifies
+    from inference.public_additions import RETIRED_STRATEGIES, STRATEGIES, qualifies
     from inference.bundesliga_draw_public import qualifies as draw_qualifies
     result = scored.copy()
     if result.empty:
@@ -117,6 +117,9 @@ def apply_prices(scored, records, now):
     checked = 0
     for idx, row in result.iterrows():
         league, outcome, strategy = row["league"], row["selected_outcome"], row["strategy_name"]
+        if strategy in RETIRED_STRATEGIES:
+            result.at[idx,"recommended_bet"] = ""
+            continue
         bundesliga = league == "Bundesliga" and outcome == "draw" and "__filter_" in strategy
         home = strategy in STRATEGIES and league == STRATEGIES[strategy]["league"] and outcome == STRATEGIES[strategy]["outcome"]
         english_away = league == "EPL" and strategy == AWAY and outcome == "away_win"

@@ -87,7 +87,7 @@ class BestPricesTests(unittest.TestCase):
         self.assertFalse(prices.apply_prices(original,[self.market()],self.now).iloc[0].recommended_bet)
         english=original.assign(league="EPL", strategy_name=ENGLAND_HOME, recommended_bet="home_win",
                                 selected_outcome="home_win", predicted_probability=.8, selected_odds=1.4)
-        self.assertAlmostEqual(prices.apply_prices(english,[self.market(league="EPL")],self.now).iloc[0].expected_value,.8*1.44*.98-1)
+        self.assertFalse(prices.apply_prices(english,[self.market(league="EPL")],self.now).iloc[0].recommended_bet)
 
     def test_offer_can_create_a_selection_only_if_all_other_rules_pass(self):
         row = dict(league="Bundesliga", selected_outcome="draw", team_name="Mainz 05", opponent_name="Union Berlin",
@@ -101,17 +101,13 @@ class BestPricesTests(unittest.TestCase):
         self.assertAlmostEqual(best.expected_value, .152)
         self.assertFalse(evaluate(dict(row, eligible_before_ev=False), self.market()).recommended_bet)
         self.assertFalse(evaluate(dict(row, market_probability=.22), self.market()).recommended_bet)
-        for strategy, outcome, p, reference, offered in [
-            (ENGLAND_HOME, "home_win", .60, 1.70, 1.78),
-            (ENGLAND_AWAY, "away_win", .30, 3.50, 3.85),
-        ]:
-            english = dict(row, league="EPL", strategy_name=strategy, selected_outcome=outcome,
-                           selected_odds=reference, predicted_probability=p, eligible_before_ev=False)
-            market = self.market(league="EPL", offers=[dict(book="A", prices={outcome:offered})])
-            ticket = evaluate(english, market)
-            self.assertEqual(ticket.recommended_bet, outcome)
-            self.assertTrue(public_row(dict(ticket, prediction_generated_at_utc=self.now.isoformat())))
-            self.assertFalse(evaluate(dict(english, selected_odds=.99), market).recommended_bet)
+        english = dict(row, league="EPL", strategy_name=ENGLAND_AWAY, selected_outcome="away_win",
+                       selected_odds=3.50, predicted_probability=.30, eligible_before_ev=False)
+        market = self.market(league="EPL", offers=[dict(book="A", prices={"away_win":3.85})])
+        ticket = evaluate(english, market)
+        self.assertEqual(ticket.recommended_bet, "away_win")
+        self.assertTrue(public_row(dict(ticket, prediction_generated_at_utc=self.now.isoformat())))
+        self.assertFalse(evaluate(dict(english, selected_odds=.99), market).recommended_bet)
 
     def test_greek_ledger_and_historical_price(self):
         row=dict(homeTeam="Volos NFC",awayTeam="Asteras Tripolis",fixtureId="espn:8",date=self.kickoff,prices=(2.5,3.3,2.65))

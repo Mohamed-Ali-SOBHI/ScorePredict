@@ -786,7 +786,7 @@ function renderDashboard(data) {
     }
     data = currentSeasonData(data);
     const seasonLabel = `${data.meta.currentSeason}/${String(data.meta.currentSeason+1).slice(-2)}`;
-    setText('#season-scope', `Saison ${seasonLabel} · 1 unité par pari`);
+    setText('#season-scope', `Saison ${seasonLabel} · stratégies actives · 1 unité par pari`);
     const ready = data.meta.status === "ready";
     const fresh = publicationIsFresh(data.meta.generatedAt);
     const futurePredictions = matchCards(ready ? data : {...data, predictions:[], activity:[]});

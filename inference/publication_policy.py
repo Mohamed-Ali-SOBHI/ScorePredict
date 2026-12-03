@@ -18,9 +18,10 @@ from inference.english_away_public import STRATEGY as ENGLISH_STRATEGY, ACTIVATE
 from inference.bundesliga_draw_public import (VERSION as DRAW_FILTER_VERSION,
     ACTIVATED_AT as DRAW_FILTER_ACTIVATED_AT, EV_THRESHOLD, PRICE_HAIRCUT, EDGE_MIN)
 from inference.public_additions import (STRATEGIES as ADDITIONS, BUNDESLIGA as XGB_STRATEGY,
-    FRANCE_ACTIVATED_AT, public_addition_row)
+    RETIRED_STRATEGIES, public_addition_row)
 
-VERSION = 'five_public_strategies_2026_11_28'
+VERSION = 'four_public_strategies_2026_12_03'
+SCOPE_CHANGED_AT = '2026-12-03T07:50:00+00:00'
 ACTIVATED_AT = '2026-10-18T12:09:15+00:00'
 PRIVATE_PORTFOLIO = 'observation_italy_epl_2026_10_18'
 PRIVATE_FREEZE_DATE = '2026-10-18'
@@ -35,7 +36,7 @@ def public_row(row):
         return False
     if strategy in ADDITIONS:
         return public_addition_row(row, strategy)
-    if strategy in {XGB_STRATEGY,'bundesliga_draw_xgb','Bundesliga_anchor'}:
+    if strategy in RETIRED_STRATEGIES or strategy in {'bundesliga_draw_xgb','Bundesliga_anchor'}:
         return False
     outcome=row.get('outcome',row.get('selected_outcome'))
     if outcome is None:
@@ -79,7 +80,7 @@ def apply_publication_policy(payload):
     journal = data.get('greekDrawStudy', [])
     data['greekDrawStudy'] = merge_public_picks(journal) if journal else []
     meta=data.setdefault('meta',{})
-    meta.update(publicationVersion=VERSION,publicationActivatedAt=FRANCE_ACTIVATED_AT,
+    meta.update(publicationVersion=VERSION,publicationActivatedAt=SCOPE_CHANGED_AT,
         publicLeagues=sorted(PUBLIC_LEAGUES),publicOutcomes=['draw','away_win','home_win'],stakeUnits=1,
         publicStrategies=[{'league':'Bundesliga','outcome':'draw','label':'Bundesliga · match nul',
                            'excludeStrategyIds':[XGB_STRATEGY],
@@ -96,11 +97,14 @@ def apply_publication_policy(payload):
                             for identity,spec in ADDITIONS.items()]
                          + [dict(id=GREEK_DRAWS,league='G1',outcome='draw',label='Grèce · match nul')],
         historyScope='published_tickets_of_current_public_strategies',
-        historyPolicyActivatedAt='2026-11-23T12:38:00+00:00')
+        historyPolicyActivatedAt=SCOPE_CHANGED_AT)
     predictions=[p for p in data.get('predictions',[]) if public_row(p)]
     for p in predictions:
         p['stakeUnits']=1
     data['predictions']=predictions
+    if 'currentOffers' in data:
+        data['currentOffers'] = [offer for offer in data['currentOffers']
+                                 if (offer.get('league'), offer.get('outcome')) != ('EPL', 'home_win')]
     activity=[row for row in data.get('activity',[]) if public_row(row) and not row.get('historicalOnly')]
     # Rebuild Greek activity solely from the original journal on each pass.
     activity.extend(activity_row(pick) for pick in data['greekDrawStudy'])
@@ -148,6 +152,7 @@ def main():
             or not all(public_row(p) for p in original.get('predictions',[]))
             or original.get('summary',{}).get('upcomingBets')!=len(original.get('predictions',[]))
             or original.get('activity', []) != data['activity']
+            or original.get('currentOffers') != data.get('currentOffers')
             or original['meta'].get('publicStrategies') != data['meta']['publicStrategies']
             or any(original.get('summary',{}).get(key)!=data['summary'][key] for key in
                    ['settledLiveBets','wonPredictions','lostPredictions','liveProfitUnits','liveReturn'])):
