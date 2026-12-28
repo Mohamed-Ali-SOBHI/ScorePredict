@@ -1,7 +1,7 @@
 {
   "status": {
     "state": "paused_understat_unavailable",
-    "production_run_id": "52174725983",
+    "production_run_id": "52215080268",
     "sources": {
       "Bundesliga": "understat_maintenance_page",
       "EPL": "understat_maintenance_page",
@@ -9,12 +9,12 @@
       "Ligue_1": "understat_maintenance_page",
       "La_liga": "understat_maintenance_page"
     },
-    "availability_checked_at_utc": "2026-12-27T21:35:08.252498+00:00",
-    "finished_at_utc": "2026-12-27T22:39:20.866253+00:00",
+    "availability_checked_at_utc": "2026-12-28T03:14:09.217212+00:00",
+    "finished_at_utc": "2026-12-28T03:16:15.628879+00:00",
     "new_forecasts": 0,
     "new_settlements": 0,
     "production_changed": false,
-    "github_run_id": "52182379036",
+    "github_run_id": "52215432220",
     "github_run_attempt": "1"
   },
   "registered_at_utc": "2026-10-17T21:31:35.447192+00:00",
