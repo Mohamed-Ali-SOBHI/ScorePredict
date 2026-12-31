@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -13,6 +14,8 @@ if str(REPO_ROOT) not in sys.path:
 from inference.portfolio_presets import DEFAULT_PORTFOLIO_NAME, PORTFOLIO_PRESETS, PRODUCTION_PORTFOLIO_NAME, PRODUCTION_REFIT_TRAIN_MAX_SEASON
 from inference.pooled_release import load_release_models
 from data_pipeline.audit_club_coverage import audit_upcoming
+from data_pipeline.market_data import normalize_team_name
+from data_pipeline.understat_mirror import late_clubs
 from inference.live_tracking import (
     TRACKING_COLUMNS,
     append_tracking_rows,
@@ -41,6 +44,7 @@ DEFAULT_OUTPUT_BETS = SCRIPT_DIR / "output" / "upcoming_portfolio_bets.csv"
 DEFAULT_OUTPUT_EXPLORER = SCRIPT_DIR / "output" / "upcoming_explorer_predictions.csv"
 DEFAULT_TRACKING_LEDGER = SCRIPT_DIR / "output" / "live_portfolio_bet_log.csv"
 DEFAULT_MODEL_CACHE_DIR = SCRIPT_DIR / "model_cache"
+SPORTS_SOURCES = REPO_ROOT / "train" / "output" / "club_coverage_sources"
 
 ALL_EXPORT_COLUMNS = [
     "portfolio_name",
@@ -114,7 +118,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--portfolio", default=DEFAULT_PORTFOLIO_NAME)
     parser.add_argument("--train-max-season", type=int, default=PRODUCTION_REFIT_TRAIN_MAX_SEASON)
     parser.add_argument("--bankroll-eur", type=float, default=50.0)
-    parser.add_argument("--stake-fraction", type=float, default=0.05)
+    parser.add_argument("--stake-fraction", type=float, default=0.02)
     parser.add_argument("--max-total-exposure-fraction", type=float, default=0.25)
     parser.add_argument("--output-all", default=str(DEFAULT_OUTPUT_ALL))
     parser.add_argument("--output-bets", default=str(DEFAULT_OUTPUT_BETS))
@@ -136,6 +140,30 @@ def keep_fixtures_before_kickoff(fixtures: pd.DataFrame, as_of: str = "") -> pd.
     reference = paris_timestamp(as_of) if as_of else pd.Timestamp.now(tz="Europe/Paris")
     kickoffs = fixtures["date"].map(paris_timestamp)
     return fixtures.loc[kickoffs > reference].reset_index(drop=True)
+
+
+def clubs_waiting_for_data(registry: pd.DataFrame, source_dir: Path = SPORTS_SOURCES) -> set[tuple[str, str]]:
+    """Clubs whose latest finished match has not reached the replacement feed yet."""
+    waiting: set[tuple[str, str]] = set()
+    for path in source_dir.glob("*-*.json"):
+        league = path.stem.rsplit("-", 1)[0]
+        ids = late_clubs(json.loads(path.read_text(encoding="utf-8")))
+        clubs = registry[registry["league"].eq(league) & registry["team_id"].astype(str).isin(ids)]
+        waiting |= {(league, normalize_team_name(name)) for name in clubs["team_name"]}
+    return waiting
+
+
+def without_waiting_clubs(rows: pd.DataFrame, waiting: set[tuple[str, str]]) -> pd.DataFrame:
+    """No sporting decision on an incomplete history. Odds-only rules are not affected."""
+    if rows.empty or not waiting:
+        return rows
+    incomplete = [
+        (league, normalize_team_name(home)) in waiting or (league, normalize_team_name(away)) in waiting
+        for league, home, away in zip(rows["league"], rows["team_name"], rows["opponent_name"])
+    ]
+    if any(incomplete):
+        print({"sporting_rows_waiting_for_latest_match_data": sum(incomplete)})
+    return rows.loc[[not value for value in incomplete]].copy()
 
 
 def ensure_tracking_ledger(path: Path) -> None:
@@ -304,8 +332,9 @@ def main() -> None:
     if args.portfolio == PRODUCTION_PORTFOLIO_NAME:
         audit_upcoming(team_rows, future_df, bundles,
                        resolve_path(args.output_all).with_name("upcoming_input_audit.json"))
-    scored = score_strategy_rows(future_df, bundles, strategies)
-    explorer_rows = score_explorer_rows(future_df, bundles, strategies)
+    waiting = clubs_waiting_for_data(registry_rows)
+    scored = without_waiting_clubs(score_strategy_rows(future_df, bundles, strategies), waiting)
+    explorer_rows = without_waiting_clubs(score_explorer_rows(future_df, bundles, strategies), waiting)
     if args.portfolio == PRODUCTION_PORTFOLIO_NAME:
         from inference.private_observation import record_forecasts
         from inference.english_away_public import score_public_english

@@ -21,3 +21,4 @@ inference/bundesliga_observation_rules.py -text whitespace=cr-at-eol
 inference/bundesliga_observation_registration.json -text whitespace=cr-at-eol
 production/recovery/bundesliga-2026-11-01.json -text
 production/recovery/epl-2026-11-01.json -text
+data_pipeline/understat_mirror/** -text -whitespace

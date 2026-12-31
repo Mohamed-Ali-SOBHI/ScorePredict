@@ -50,7 +50,7 @@ class BestPricesTests(unittest.TestCase):
                              at=at.isoformat(), offers=offers)
         row = dict(league='Ligue_1', strategy_name=FRANCE_HOME, team_name='Nice', opponent_name='Troyes',
                    kickoff_utc=kickoff, selected_outcome='home_win', selected_odds=2, predicted_probability=.5,
-                   recommended_bet='')
+                   market_probability=.46, recommended_bet='')
         def score(books):
             return prices.apply_prices(pd.DataFrame([row]), [dict(record, offers=books)], at).iloc[0]
         self.assertFalse(score(offers[:2] + [dict(book='A', prices=offers[0]['prices']),
@@ -58,6 +58,8 @@ class BestPricesTests(unittest.TestCase):
                          dict(book='E', prices=dict(home_win=9, draw=9, away_win=9))]).recommended_bet)
         selected = score(offers)
         self.assertEqual((selected.recommended_bet, selected.selected_odds), ('home_win', 2.20))
+        row['market_probability'] = .42  # Half of the model's edge is no longer worth 2 %.
+        self.assertFalse(score(offers).recommended_bet)
         ticket = dict(league='Ligue_1', strategy=FRANCE_HOME, odds=2.20, modelProbability=.5,
                       outcome='home_win', date=kickoff, recordedAt=at.isoformat(), **prices.public_quote(selected.probability_note))
         self.assertTrue(public_row(ticket))
@@ -102,7 +104,8 @@ class BestPricesTests(unittest.TestCase):
         self.assertFalse(evaluate(dict(row, eligible_before_ev=False), self.market()).recommended_bet)
         self.assertFalse(evaluate(dict(row, market_probability=.22), self.market()).recommended_bet)
         english = dict(row, league="EPL", strategy_name=ENGLAND_AWAY, selected_outcome="away_win",
-                       selected_odds=3.50, predicted_probability=.30, eligible_before_ev=False)
+                       selected_odds=3.50, predicted_probability=.30, market_probability=.27,
+                       eligible_before_ev=False)
         market = self.market(league="EPL", offers=[dict(book="A", prices={"away_win":3.85})])
         ticket = evaluate(english, market)
         self.assertEqual(ticket.recommended_bet, "away_win")

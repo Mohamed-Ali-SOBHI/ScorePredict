@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CAPTURE = ROOT / "inference/output/best_prices/coteur.json"
 MAX_AGE = timedelta(minutes=30)
 NOTE_MARKER = " | coteur="
+# Prudence filter, new selections only (docs/understat-mirror.md). Published tickets never re-enter it.
+MODEL_TRUST = .5
+PRUDENT_MARGIN = .02
 ALIASES = {
     "estac troyes": "troyes",
     "fsv mainz 05":"mainz 05", "hambourg sv":"hamburger sv", "sv elversberg 07":"elversberg",
@@ -95,6 +98,15 @@ def qualifies_at_offer(rule, probability, reference, offered, *args):
         return False
     return rule(probability, price, *args, reference_odds=baseline)
 
+def is_prudent(probability, market_probability, price):
+    """The bet must stay profitable when only half of the model-market gap is trusted."""
+    try:
+        p, q, price = float(probability), float(market_probability), float(price)
+    except (TypeError, ValueError):
+        return False
+    return (0 < q < 1 and math.isfinite(p) and math.isfinite(price)
+            and (q + MODEL_TRUST * (p - q)) * price - 1 > PRUDENT_MARGIN)
+
 def qualifies_ticket(rule, row):
     price = row.get("odds", row.get("selected_odds"))
     probability = row.get("modelProbability", row.get("predicted_probability"))
@@ -144,7 +156,7 @@ def apply_prices(scored, records, now):
             eligible = qualifies_at_offer(qualifies, p, reference, price)
         else:
             eligible = qualifies_at_offer(draw_qualifies, p, reference, price, row["market_probability"])
-        if eligible:
+        if eligible and is_prudent(p, row["market_probability"], price):
             raw_ev = p * price - 1
             result.at[idx,"recommended_bet"] = outcome
             result.at[idx,"selected_odds"] = price
