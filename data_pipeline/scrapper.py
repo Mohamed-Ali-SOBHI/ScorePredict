@@ -169,9 +169,23 @@ def get_league_data(league, season, base_url="https://understat.com", source_sna
     }
     if requests is not None:
         from data_pipeline.http_retry import get
-        response = get(url, headers=headers, timeout=30)
-        response.raise_for_status()
-        payload = response.json()
+        try:
+            response = get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            payload = response.json()
+        except requests.exceptions.SSLError:
+            raise
+        except (requests.exceptions.RequestException, ValueError) as outage:
+            # A maintenance page is served as HTML with status 200 (invalid JSON).
+            from data_pipeline.understat_mirror import MirrorUnavailable, SEASON, league_payload
+            if int(season) != SEASON:
+                raise
+            try:
+                payload = league_payload(league, season)
+            except MirrorUnavailable as error:
+                raise RuntimeError(f"Understat and its mirror are unavailable: {error}") from outage
+            print(f"{league} {season}: Understat unavailable ({type(outage).__name__}); "
+                  f"{payload['mirror']['rebuilt_matches']} matches rebuilt from public events.")
     else:
         request = Request(url, headers=headers)
         with urlopen(request, timeout=30) as response:
@@ -187,6 +201,7 @@ def get_league_data(league, season, base_url="https://understat.com", source_sna
             "source_url": url,
             "teams": payload.get("teams"),
             "dates": payload.get("dates"),
+            **({"mirror": payload["mirror"]} if payload.get("mirror") else {}),
         }, ensure_ascii=False), encoding="utf-8")
     payload, corrections = correct_verified_venues(payload, league, season)
     for correction in corrections:

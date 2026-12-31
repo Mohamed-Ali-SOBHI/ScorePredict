@@ -1,5 +1,11 @@
 # ScorePredict Web
 
+## Statistiques pendant la maintenance d'Understat (31 décembre 2026)
+
+`data_pipeline/understat_mirror.py` fournit les mêmes statistiques qu'Understat quand le site est
+indisponible, et lui rend la main dès son retour. Méthode, concordance mesurée, garde-fous et limites :
+[docs/understat-mirror.md](../docs/understat-mirror.md). Le mode « cotes seules » reste le dernier recours.
+
 ## Ancien filtre Bundesliga rétabli le 25 octobre 2026
 
 La publication applique `inference.bundesliga_draw_public` après le score des

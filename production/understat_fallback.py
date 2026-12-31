@@ -25,7 +25,8 @@ EXPERIMENT_NOTICE = ('Sélections exceptionnelles : xG Sportmonks ; pressing Bun
                      'Cotes Bet365 indicatives, relevées via un comparateur.')
 
 
-def availability(season, request=requests.get):
+def availability(season, request=requests.get, mirror=None):
+    """Normal mode needs every league, from Understat or from its verified mirror."""
     def check(league):
         url = f'https://understat.com/getLeagueData/{league}/{season}'
         try:
@@ -50,8 +51,22 @@ def availability(season, request=requests.get):
             return dict(league=league, available=False, reason=f'http_{error.response.status_code}')
     with ThreadPoolExecutor(max_workers=5) as pool:
         sources = list(pool.map(check, ['Bundesliga', 'EPL', 'Serie_A', 'Ligue_1', 'La_liga']))
+        missing = [s for s in sources if not s['available']]
+        if mirror is not None and missing:
+            for source, replacement in zip(missing, pool.map(lambda s: mirrored(s['league'], season, mirror), missing)):
+                source.update(replacement)
     return dict(mode='normal' if all(s['available'] for s in sources) else 'price_only',
                 checkedAt=datetime.now(timezone.utc).isoformat(), sources=sources)
+
+
+def mirrored(league, season, mirror):
+    from data_pipeline.understat_mirror import MirrorUnavailable
+    try:
+        report = mirror(league, season)['mirror']
+    except MirrorUnavailable as error:
+        print(f'::warning::Source de remplacement indisponible pour {league} : {error}')
+        return dict(mirror_error=str(error))
+    return dict(available=True, source='event_mirror', rebuilt_matches=report['rebuilt_matches'], late=len(report['late']))
 
 
 def merge_snapshot(snapshot, ledger, now):
@@ -144,7 +159,7 @@ def publish(recover_bundesliga=False, manual_review=False):
     from inference.best_prices import apply_prices, capture, utcnow
     scored = apply_prices(scored, capture(), utcnow())
     bets = select_public_bets(scored, existing, DEFAULT_PORTFOLIO_NAME)
-    bets = fixed_unit_stakes(bets, 2.5)  # Existing 50 EUR * .05 unit, not a stake increase.
+    bets = fixed_unit_stakes(bets, 1.0)  # Same reference unit as the daily run: 2 % of 50 EUR.
     incoming = build_tracking_rows(bets, portfolio_name=DEFAULT_PORTFOLIO_NAME)
     append_tracking_rows(incoming, ledger_path)
     ledger = pd.read_csv(ledger_path)
@@ -195,7 +210,8 @@ def main():
         publish(args.recover_bundesliga, args.manual_review)
         return
     now = datetime.now(timezone.utc)
-    health = availability(now.year if now.month >= 7 else now.year - 1)
+    from data_pipeline.understat_mirror import league_payload
+    health = availability(now.year if now.month >= 7 else now.year - 1, mirror=league_payload)
     write(OUT / 'availability.json', health)
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as stream:

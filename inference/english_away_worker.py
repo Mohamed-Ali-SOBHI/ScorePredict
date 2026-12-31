@@ -40,7 +40,24 @@ def main():
     retry = importlib.util.module_from_spec(retry_spec)
     retry_spec.loader.exec_module(retry)
     get = retry.get
+    mirror_spec = importlib.util.spec_from_file_location('understat_mirror', ROOT / 'data_pipeline/understat_mirror.py')
+    mirror = importlib.util.module_from_spec(mirror_spec)
+    mirror_spec.loader.exec_module(mirror)
     def fetch(job):
+        try:
+            return download(job)
+        except requests.exceptions.SSLError:
+            raise
+        except (requests.exceptions.RequestException, ValueError):
+            if job[0] != 'EPL': raise
+            # Understat outage: same payload shape, rebuilt from public match events.
+            value = mirror.league_payload('EPL', 2026)
+            content = json.dumps(value, ensure_ascii=False).encode('utf-8')
+            (capture / 'EPL.gz').write_bytes(gzip.compress(content, mtime=0))
+            return 'EPL', value, {'url': mirror.BASE, 'mode': 'event_mirror', 'mirror': value['mirror'],
+                                  'retrieved_at_utc': datetime.now(timezone.utc).isoformat(),
+                                  'sha256': hashlib.sha256(content).hexdigest()}
+    def download(job):
         name, url = job
         response = get(url, headers={'User-Agent': 'Mozilla/5.0 (ScorePredict)',
                                                'X-Requested-With': 'XMLHttpRequest'}, timeout=40)
@@ -72,6 +89,14 @@ def main():
             if check['eligible']: accepted.append(fixture)
             else: rejected.append(dict(fixture=fixture, coverage=check))
         candidates = accepted
+    complete = []
+    for fixture in candidates:
+        late = mirror.late_clubs(sources['EPL'], pd.Timestamp(fixture['kickoff_utc']) - pd.Timedelta(hours=72))
+        if late & {fixture['home_id'], fixture['away_id']}:
+            rejected.append(dict(fixture=fixture, reason='previous_match_not_in_event_feed_yet'))
+        else:
+            complete.append(fixture)
+    candidates = complete
     rows = []; audits = []
     if candidates:
         raw = current_history({'EPL': sources['EPL']})
