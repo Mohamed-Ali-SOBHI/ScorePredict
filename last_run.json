@@ -9,10 +9,10 @@
     "La_liga": "understat_maintenance_page"
   },
   "availability_checked_at_utc": "2026-12-31T18:46:12.730760+00:00",
-  "finished_at_utc": "2026-12-31T18:47:48.708052+00:00",
+  "finished_at_utc": "2026-12-31T20:08:27.154704+00:00",
   "new_forecasts": 0,
   "new_settlements": 0,
   "production_changed": false,
-  "github_run_id": "53019699863",
+  "github_run_id": "53030665863",
   "github_run_attempt": "1"
 }
